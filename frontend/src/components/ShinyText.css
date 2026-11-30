@@ -1,0 +1,6 @@
+.shiny-text {
+  display: inline-block;
+  letter-spacing: 0.02em;
+  font-weight: 800;
+  text-shadow: 0 0 18px rgba(255, 255, 255, 0.12);
+}

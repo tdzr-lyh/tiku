@@ -1,0 +1,164 @@
+import 'fake-indexeddb/auto'
+import assert from 'node:assert/strict'
+import { File } from 'node:buffer'
+import { randomUUID } from 'node:crypto'
+import test from 'node:test'
+import { parseQuestions } from '../src/lib/browser-documents.js'
+import { createBrowserLibrary } from '../src/lib/browser-library.js'
+
+const exercise = `
+1. 第一题，选 A。
+A. 甲
+B. 乙
+答案：A
+解析：示例解析。
+2. 第二题，选 A。
+A. 甲
+B. 乙
+答案：A
+3. 第三题，选 A。
+A. 甲
+B. 乙
+答案：A
+`
+
+function open(name = randomUUID()) {
+  return createBrowserLibrary({ name })
+}
+
+async function importText(api, source = exercise, target) {
+  const state = target || await api.bootstrap()
+  const form = new FormData()
+  form.set('file', new File([source], '题库.txt', { type: 'text/plain' }))
+  form.set('account_id', state.currentAccount.id)
+  form.set('library_set_id', state.currentLibrarySet.id)
+  return api.importQuestions(form)
+}
+
+function params(practice, answer) {
+  return {
+    session_id: practice.session.sessionId, library_set_id: practice.session.librarySetId,
+    question_id: practice.question?.id, user_answer: answer
+  }
+}
+
+test('parser recognizes inline choices, multiple answers, judgement and incomplete questions', () => {
+  const result = parseQuestions(`
+  1. 哪项合适？ Ａ．一个 Ｂ．两个 参考答案：Ａ
+  2. 哪些合适？
+  A. 一
+  B. 二
+  C. 三
+  答案：Ｃ、Ａ
+  答案解析：方案说明
+  3. 这是判断题。
+  答案：×
+  4. 这个题没有答案
+  A. 一
+  B. 二
+  5. 超过四个选项也可以
+  A. 一
+  B. 二
+  C. 三
+  D. 四
+  E. 五
+  F. 六
+  Answer: F
+  `, '习题.docx')
+  assert.deepEqual(result.questions.map(item => item.questionType), ['single_choice', 'multiple_choice', 'judgement', 'single_choice'])
+  assert.deepEqual(result.questions.map(item => item.answer), ['A', 'A,C', '错', 'F'])
+  assert.equal(result.questions[1].explanation, '方案说明')
+  assert.equal(result.skipped, 1)
+})
+
+test('refresh resumes a wrong answer without repeating questions or losing statistics', async () => {
+  const database = randomUUID()
+  const first = open(database)
+  await first.practice()
+  assert.equal((await importText(first)).importedCount, 3)
+  const opening = await first.practice()
+  const afterRight = await first.submit(params(opening, 'A'))
+  assert.notEqual(afterRight.question.id, opening.question.id)
+  const afterWrong = await first.submit(params(afterRight, 'B'))
+  assert.equal(afterWrong.question.id, afterRight.question.id)
+  await assert.rejects(first.submit(params(afterWrong, 'B')), /已判分/)
+  await first.close()
+
+  const reopened = open(database)
+  const resumed = await reopened.practice()
+  assert.equal(resumed.session.sessionId, opening.session.sessionId)
+  assert.equal(resumed.question.id, afterWrong.question.id)
+  assert.equal(resumed.feedback.isCorrect, false)
+  assert.equal(resumed.feedback.answer, 'B')
+  assert.equal(resumed.session.answered, 2)
+  assert.equal(resumed.stats.wrongQuestions, 1)
+
+  const review = await reopened.practice({ ...params(resumed), question_id: opening.question.id })
+  assert.equal(review.review, true)
+  assert.equal(review.question.id, opening.question.id)
+  assert.equal((await reopened.practice()).question.id, resumed.question.id)
+  const last = await reopened.next(params(resumed))
+  assert.equal(new Set([opening.question.id, resumed.question.id, last.question.id]).size, 3)
+  assert.equal((await reopened.submit(params(last, 'A'))).session.finished, true)
+  const reset = await reopened.practice({ reset: 1 })
+  assert.equal(reset.session.answered, 0)
+  assert.equal(reset.stats.practiceRecords, 3)
+  assert.equal(reset.stats.correctRecords, 2)
+  await reopened.close()
+})
+
+test('imports stay in the selected library and duplicate questions are ignored', async () => {
+  const api = open()
+  const original = await api.bootstrap()
+  await importText(api)
+  assert.equal((await importText(api)).duplicates, 3)
+  const originalRound = await api.practice()
+  const nextSet = await api.createLibrary({ name: '第二题库集' })
+  assert.equal(nextSet.questionCount, 0)
+  await assert.rejects(importText(api, exercise, original), /已在其他页面变化/)
+  assert.equal((await importText(api)).importedCount, 3)
+  const other = await api.createAccount({ username: '另一位同学' })
+  assert.equal(other.questionCount, 0)
+  await assert.rejects(api.switchLibrary({ library_set_id: original.currentLibrarySet.id }), /已在其他页面变化/)
+  const restored = await api.switchAccount({ account_id: original.currentAccount.id })
+  assert.equal(restored.currentLibrarySet.id, nextSet.currentLibrarySet.id)
+  await api.switchLibrary({ library_set_id: original.currentLibrarySet.id })
+  assert.equal((await api.practice()).session.sessionId, originalRound.session.sessionId)
+  await api.close()
+})
+
+test('backup restores the exact current round and rejects orphan records before replacing data', async () => {
+  const source = open()
+  const destination = open()
+  await importText(source)
+  const wrong = await source.submit(params(await source.practice(), 'B'))
+  const backup = await source.exportBackup()
+  await destination.restoreBackup(backup)
+  let resumed = await destination.practice()
+  assert.equal(resumed.session.sessionId, wrong.session.sessionId)
+  assert.equal(resumed.question.id, wrong.question.id)
+  assert.equal(resumed.feedback.correctAnswer, 'A')
+  assert.equal(resumed.stats.practiceRecords, 1)
+
+  const corrupt = JSON.parse(backup)
+  corrupt.attempts[0].questionId = 99999
+  await assert.rejects(destination.restoreBackup(JSON.stringify(corrupt)), /本机进度未修改/)
+  resumed = await destination.practice()
+  assert.equal(resumed.question.id, wrong.question.id)
+  assert.equal(resumed.stats.practiceRecords, 1)
+  await source.close()
+  await destination.close()
+})
+
+test('two browser tabs cannot record the same answer twice', async () => {
+  const name = randomUUID()
+  const left = open(name)
+  const right = open(name)
+  await importText(left)
+  const practice = await left.practice()
+  const results = await Promise.allSettled([left.submit(params(practice, 'A')), right.submit(params(practice, 'A'))])
+  assert.deepEqual(results.map(result => result.status).sort(), ['fulfilled', 'rejected'])
+  assert.equal((await right.bootstrap()).stats.practiceRecords, 1)
+  await left.close()
+  await right.close()
+})
