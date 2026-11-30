@@ -1,0 +1,39 @@
+.hero-backdrop {
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 78% 19%, rgba(189, 160, 255, .38), transparent 55%),
+    radial-gradient(ellipse at 15% 67%, rgba(88, 189, 255, .47), transparent 59%),
+    radial-gradient(ellipse at 83% 87%, rgba(252, 185, 222, .54), transparent 55%),
+    linear-gradient(135deg, #f5fbff, #d9effd 56%, #dfdeff);
+}
+
+.hero-backdrop::before,
+.hero-backdrop::after {
+  content: '';
+  position: absolute;
+}
+
+.hero-backdrop::before {
+  inset: 0;
+  background:
+    linear-gradient(162deg, transparent 22%, rgba(255, 255, 255, .62) 23%, transparent 26%),
+    linear-gradient(154deg, transparent 61%, rgba(135, 190, 255, .38) 62%, transparent 66%),
+    repeating-linear-gradient(0deg, transparent 0 35px, rgba(255, 255, 255, .33) 35px 36px),
+    repeating-linear-gradient(90deg, transparent 0 35px, rgba(255, 255, 255, .33) 35px 36px);
+}
+
+.hero-backdrop::after {
+  inset: 0;
+  background: radial-gradient(ellipse at 62% 31%, rgba(255, 255, 255, .74), transparent 58%);
+  opacity: .6;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .hero-backdrop::after { animation: aurora-arrive 3.2s ease-out both; }
+}
+
+@keyframes aurora-arrive {
+  from { transform: translate3d(-12%, 6%, 0); opacity: .24; }
+  to { transform: translate3d(0, 0, 0); opacity: .6; }
+}

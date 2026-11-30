@@ -13,9 +13,7 @@
   },
   "dependencies": {
     "fflate": "^0.8.3",
-    "gsap": "^3.13.0",
     "idb": "^8.0.4",
-    "motion": "^12.23.12",
     "pdfjs-dist": "^6.5.438",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

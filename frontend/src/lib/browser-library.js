@@ -9,7 +9,6 @@ const EMPTY_FILTERS = { subject: '', chapter: '', tag: '' }
 const changed = () => new Error('题库或本轮练习已在其他页面变化，请刷新后再试')
 const id = () => globalThis.crypto.randomUUID()
 const percent = (correct, total) => total ? Math.round(1000 * correct / total) / 10 : 0
-const labels = values => [...new Set(values.filter(Boolean))].sort()
 const cleanName = name => String(name ?? '').trim()
 const signature = question => JSON.stringify([question.stem, question.options, question.answer])
 
@@ -106,14 +105,7 @@ export function createBrowserLibrary({ name = 'tiku-pages', extract = readBrowse
 
   async function bootstrap(store) {
     const { account, library } = await current(store)
-    const questions = await store('questions').index('librarySetId').getAll(library.id)
     const round = await store('rounds').get(library.id)
-    const filters = {
-      subjects: labels(questions.map(question => question.subject)),
-      chapters: labels(questions.map(question => question.chapter)),
-      tags: labels(questions.flatMap(question => question.tags)),
-      questionTypes: labels(questions.map(question => question.questionType))
-    }
     return {
       ok: true,
       browserOnly: true,
@@ -123,8 +115,7 @@ export function createBrowserLibrary({ name = 'tiku-pages', extract = readBrowse
       librarySets: await store('libraries').index('accountId').getAll(account.id),
       stats: await stats(store, account, library),
       practiceFilters: round?.filters ?? EMPTY_FILTERS,
-      filters,
-      questionCount: questions.length
+      questionCount: library.totalQuestions
     }
   }
 

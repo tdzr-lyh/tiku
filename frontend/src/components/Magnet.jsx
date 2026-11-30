@@ -1,70 +1,59 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 
 export default function Magnet({
   children,
-  padding = 100,
   disabled = false,
-  magnetStrength = 2,
-  activeTransition = 'transform 0.3s ease-out',
-  inactiveTransition = 'transform 0.5s ease-in-out',
+  magnetStrength = 12,
   wrapperClassName = '',
   innerClassName = '',
+  style,
   ...props
 }) {
-  const [isActive, setIsActive] = useState(false)
-  const [position, setPosition] = useState({ x: 0, y: 0 })
-  const magnetRef = useRef(null)
+  const wrapperRef = useRef(null)
+  const innerRef = useRef(null)
+  const pending = useRef(null)
+  const frame = useRef(0)
 
   useEffect(() => {
-    if (disabled) {
-      setPosition({ x: 0, y: 0 })
-      return undefined
+    const inner = innerRef.current
+    return () => {
+      cancelAnimationFrame(frame.current)
+      frame.current = 0
+      inner?.style.removeProperty('transform')
     }
+  }, [disabled])
 
-    const handleMouseMove = event => {
-      if (!magnetRef.current) return
+  function reset() {
+    cancelAnimationFrame(frame.current)
+    frame.current = 0
+    innerRef.current?.style.removeProperty('transform')
+  }
 
-      const rect = magnetRef.current.getBoundingClientRect()
-      const centerX = rect.left + rect.width / 2
-      const centerY = rect.top + rect.height / 2
-      const distX = Math.abs(centerX - event.clientX)
-      const distY = Math.abs(centerY - event.clientY)
-
-      if (distX < rect.width / 2 + padding && distY < rect.height / 2 + padding) {
-        setIsActive(true)
-        setPosition({
-          x: (event.clientX - centerX) / magnetStrength,
-          y: (event.clientY - centerY) / magnetStrength
-        })
-      } else {
-        setIsActive(false)
-        setPosition({ x: 0, y: 0 })
-      }
-    }
-
-    window.addEventListener('mousemove', handleMouseMove)
-    return () => window.removeEventListener('mousemove', handleMouseMove)
-  }, [padding, disabled, magnetStrength])
-
-  const transitionStyle = isActive ? activeTransition : inactiveTransition
+  function move(event) {
+    if (disabled || event.pointerType !== 'mouse') return
+    pending.current = { x: event.clientX, y: event.clientY }
+    if (frame.current) return
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !wrapperRef.current || !innerRef.current) return
+      const rect = wrapperRef.current.getBoundingClientRect()
+      const offset = (value, center) => Math.max(-6, Math.min(6, (value - center) / magnetStrength))
+      const x = offset(pending.current.x, rect.left + rect.width / 2)
+      const y = offset(pending.current.y, rect.top + rect.height / 2)
+      innerRef.current.style.transform = `translate3d(${x}px, ${y}px, 0)`
+    })
+  }
 
   return (
     <div
-      ref={magnetRef}
+      ref={wrapperRef}
       className={wrapperClassName}
-      style={{ position: 'relative', display: 'inline-block' }}
+      style={{ position: 'relative', display: 'inline-block', ...style }}
+      onPointerMove={move}
+      onPointerLeave={reset}
       {...props}
     >
-      <div
-        className={innerClassName}
-        style={{
-          transform: `translate3d(${position.x}px, ${position.y}px, 0)`,
-          transition: transitionStyle,
-          willChange: 'transform'
-        }}
-      >
-        {children}
-      </div>
+      <div ref={innerRef} className={`magnet-inner ${innerClassName}`}>{children}</div>
     </div>
   )
 }

@@ -38,20 +38,13 @@ function stripOptionLabel(optionText) {
 function GlassButton({ children, className = '', onClick, type = 'button', disabled = false }) {
   return (
     <Magnet
-      padding={80}
       magnetStrength={12}
       disabled={disabled}
       style={{ position: 'relative', display: 'block', flex: '1 1 220px', minWidth: '190px' }}
     >
       <button type={type} className={`glass-button ${className}`} onClick={onClick} disabled={disabled}>
         <span className="glass-button__glow" aria-hidden="true" />
-        <span className="glass-button__text">
-          {typeof children === 'string' ? (
-            <ShinyText text={children} speed={1.6} spread={90} color="#d8ecff" shineColor="#ffffff" />
-          ) : (
-            children
-          )}
-        </span>
+        <span className="glass-button__text">{children}</span>
       </button>
     </Magnet>
   )
@@ -628,7 +621,7 @@ function Workspace({ initialBootstrap, onLogout }) {
 
       <CardNav
         ctaLabel={currentLibrarySet?.label ? '当前题库' : '开始使用'}
-        onCtaClick={() => document.getElementById('practice-stage')?.scrollIntoView({ behavior: 'smooth' })}
+        onCtaClick={() => document.getElementById('practice-stage')?.scrollIntoView()}
         items={cardNavItems}
         baseColor="rgba(255,255,255,0.82)"
         menuColor="#0b5e8c"
@@ -650,18 +643,18 @@ function Workspace({ initialBootstrap, onLogout }) {
             </p>
 
             <div className="hero__actions">
-              <GlassButton onClick={() => document.getElementById('practice-stage')?.scrollIntoView({ behavior: 'smooth' })}>
+              <GlassButton onClick={() => document.getElementById('practice-stage')?.scrollIntoView()}>
                 立即练习
               </GlassButton>
-              <GlassButton onClick={() => document.getElementById('settings-account')?.scrollIntoView({ behavior: 'smooth' })}>
-                打开菜单
+              <GlassButton onClick={() => document.getElementById('settings-account')?.scrollIntoView()}>
+                题库设置
               </GlassButton>
-              <GlassButton onClick={() => document.getElementById('import-panel')?.scrollIntoView({ behavior: 'smooth' })}>
+              <GlassButton onClick={() => document.getElementById('import-panel')?.scrollIntoView()}>
                 导入题目
               </GlassButton>
             </div>
 
-            <div className="hero__note">答对自动跳题，答错保留当前题目；按钮带磁吸，模块使用玻璃窗体，整体主题锁定为浅蓝极光。</div>
+            <div className="hero__note">答对自动跳题，答错保留当前题目和正确答案。</div>
 
             <div className="hero__chips">
               <Pill tone="cyan">浅蓝主调</Pill>
@@ -676,7 +669,7 @@ function Workspace({ initialBootstrap, onLogout }) {
             <div className="hero__flare hero__flare--two" />
             <div className="hero__flare hero__flare--three" />
 
-            <GlassSurface width="100%" height="100%" borderRadius={34} backgroundOpacity={0.18} saturation={1.14} className="hero__glass">
+            <GlassSurface width="100%" height="100%" borderRadius={34} backgroundOpacity={0.18} className="hero__glass">
               <div className="hero__glass-inner">
                 <div className="hero__glass-head">
                   <div>
@@ -731,8 +724,8 @@ function Workspace({ initialBootstrap, onLogout }) {
 
         <section className="ticker" aria-label="功能亮点">
           <div className="ticker__track">
-            {[...featureCards, ...featureCards].map((item, index) => (
-              <span className="ticker__item" key={`${item.title}-${index}`}>
+            {featureCards.map(item => (
+              <span className="ticker__item" key={item.meta}>
                 {item.meta} · {item.title}
               </span>
             ))}
@@ -741,7 +734,7 @@ function Workspace({ initialBootstrap, onLogout }) {
 
         <section className="feature-grid" id="feature-grid">
           {featureCards.map(card => (
-            <GlassSurface key={card.title} width="100%" height="100%" borderRadius={28} backgroundOpacity={0.12} saturation={1.1} className="feature-card">
+            <GlassSurface key={card.title} width="100%" height="100%" borderRadius={28} backgroundOpacity={0.12} className="feature-card">
               <div className="feature-card__inner">
                 <span className="feature-card__meta">{card.meta}</span>
                 <h2>{card.title}</h2>
@@ -752,7 +745,7 @@ function Workspace({ initialBootstrap, onLogout }) {
         </section>
 
         <section className="workflow-strip">
-          <GlassSurface width="100%" height="100%" borderRadius={30} backgroundOpacity={0.16} saturation={1.12} className="workflow-card">
+          <GlassSurface width="100%" height="100%" borderRadius={30} backgroundOpacity={0.16} className="workflow-card">
             <div className="workflow-card__inner">
               <div className="workflow-card__head">
                 <div>
@@ -794,7 +787,7 @@ function Workspace({ initialBootstrap, onLogout }) {
                   )}
                 </div>
 
-                <GlassSurface width="100%" height="100%" borderRadius={28} backgroundOpacity={0.12} saturation={1.18} className="question-surface">
+                <GlassSurface width="100%" height="100%" borderRadius={28} backgroundOpacity={0.12} className="question-surface">
                   <div className="question-card">
                     {practiceQuestion ? (
                       <>

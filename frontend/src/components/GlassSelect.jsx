@@ -18,6 +18,7 @@ export default function GlassSelect({
   const selectedItem = useMemo(() => options.find(option => `${option.value}` === `${value}`), [options, value])
 
   useEffect(() => {
+    if (!open) return undefined
     const handlePointerDown = event => {
       if (!rootRef.current?.contains(event.target)) {
         setOpen(false)
@@ -36,13 +37,13 @@ export default function GlassSelect({
       document.removeEventListener('pointerdown', handlePointerDown)
       document.removeEventListener('keydown', handleKeyDown)
     }
-  }, [])
+  }, [open])
 
   return (
     <div ref={rootRef} className={`glass-select ${open ? 'glass-select--open' : ''} ${className}`.trim()}>
       {label ? <div className="field-label glass-select__label">{label}</div> : null}
 
-      <Magnet padding={50} magnetStrength={18} disabled={disabled}>
+      <Magnet magnetStrength={18} disabled={disabled}>
         <button
           type="button"
           className={`glass-select__trigger ${open ? 'glass-select__trigger--open' : ''}`}
@@ -75,7 +76,6 @@ export default function GlassSelect({
           height="auto"
           borderRadius={26}
           backgroundOpacity={0.2}
-          saturation={1.24}
           style={{
             position: 'absolute',
             left: 0,

@@ -31,7 +31,7 @@
 }
 
 html {
-  scroll-behavior: smooth;
+  scroll-padding-top: 5.75rem;
 }
 
 body {
@@ -54,7 +54,6 @@ body::after {
   pointer-events: none;
   z-index: 0;
   border-radius: 999px;
-  filter: blur(18px);
 }
 
 body::before {
@@ -271,7 +270,6 @@ a:focus-visible {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.06)),
     rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(24px) saturate(1.4);
   box-shadow: var(--shadow-lg);
 }
 
@@ -361,7 +359,6 @@ a:focus-visible {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.04)),
     rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(18px) saturate(1.25);
   box-shadow: var(--shadow-lg);
 }
 
@@ -606,10 +603,7 @@ a:focus-visible {
     transform 0.18s ease,
     border-color 0.18s ease,
     box-shadow 0.18s ease,
-    background 0.18s ease;
-  backdrop-filter: blur(14px) saturate(1.2);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
-  animation: buttonGradientFlow 10s ease infinite;
+    background-position 0.3s ease;
 }
 
 .glass-button::before {
@@ -629,7 +623,6 @@ a:focus-visible {
     0 22px 44px rgba(6, 22, 40, 0.28),
     0 0 0 1px rgba(255, 255, 255, 0.16) inset,
     0 0 30px rgba(94, 191, 255, 0.26);
-  filter: saturate(1.12) brightness(1.04);
 }
 
 .glass-button__glow {
@@ -693,8 +686,6 @@ a:focus-visible {
     0 16px 32px rgba(61, 130, 188, 0.11),
     inset 0 1px 0 rgba(255, 255, 255, 0.86);
   cursor: pointer;
-  backdrop-filter: blur(16px) saturate(1.2);
-  -webkit-backdrop-filter: blur(16px) saturate(1.2);
   transition:
     transform 0.18s ease,
     border-color 0.18s ease,
@@ -821,18 +812,6 @@ a:focus-visible {
   color: rgba(18, 50, 75, 0.62);
   font-size: 0.8rem;
   white-space: nowrap;
-}
-
-@keyframes buttonGradientFlow {
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
-  }
 }
 
 .feedback {
@@ -1101,8 +1080,6 @@ body {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.74), rgba(248, 252, 255, 0.58)),
     rgba(255, 255, 255, 0.52);
-  backdrop-filter: blur(22px) saturate(1.15);
-  -webkit-backdrop-filter: blur(22px) saturate(1.15);
   box-shadow: 0 22px 52px rgba(61, 130, 188, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
@@ -1118,7 +1095,6 @@ body {
   width: 280px;
   height: 280px;
   background: radial-gradient(circle, rgba(90, 184, 255, 0.22), transparent 65%);
-  filter: blur(8px);
   pointer-events: none;
 }
 
@@ -1170,7 +1146,6 @@ body {
   width: 100%;
   height: 100%;
   border-radius: inherit;
-  filter: saturate(1.04);
   pointer-events: none;
 }
 
@@ -1525,10 +1500,7 @@ body {
 
 .app-aurora {
   border-radius: 999px;
-  filter: blur(18px);
-  mix-blend-mode: screen;
   opacity: 0.9;
-  animation: auroraFloat 18s ease-in-out infinite;
 }
 
 .app-aurora--one {
@@ -1593,8 +1565,6 @@ body {
     linear-gradient(180deg, rgba(255, 255, 255, 0.8), rgba(248, 252, 255, 0.62)),
     rgba(255, 255, 255, 0.56);
   box-shadow: 0 22px 52px rgba(61, 130, 188, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.74);
-  backdrop-filter: blur(22px) saturate(1.16);
-  -webkit-backdrop-filter: blur(22px) saturate(1.16);
 }
 
 .hero__copy {
@@ -1612,7 +1582,6 @@ body {
   width: 18rem;
   height: 18rem;
   background: radial-gradient(circle, rgba(100, 194, 255, 0.28), transparent 66%);
-  filter: blur(8px);
   pointer-events: none;
 }
 
@@ -1658,7 +1627,6 @@ body {
   inset: 0;
   width: 100%;
   height: 100%;
-  filter: saturate(1.08) contrast(1.02);
   pointer-events: none;
 }
 
@@ -1666,9 +1634,6 @@ body {
   position: absolute;
   border-radius: 999px;
   pointer-events: none;
-  mix-blend-mode: screen;
-  filter: blur(12px);
-  animation: floatGlow 14s ease-in-out infinite;
 }
 
 .hero__flare--one {
@@ -1792,9 +1757,9 @@ body {
 
 .ticker {
   margin: 0 0 1rem;
-  overflow: hidden;
+  overflow-x: auto;
   border-radius: 999px;
-  padding: 0.82rem 0;
+  padding: 0.82rem 1rem;
   background:
     linear-gradient(135deg, rgba(255, 255, 255, 0.74), rgba(232, 245, 255, 0.56)),
     rgba(255, 255, 255, 0.72);
@@ -1807,8 +1772,6 @@ body {
   width: max-content;
   white-space: nowrap;
   gap: 0.9rem;
-  animation: tickerScroll 24s linear infinite;
-  will-change: transform;
 }
 
 .ticker__item {
@@ -2004,15 +1967,16 @@ body {
     linear-gradient(135deg, rgba(11, 94, 140, 0.96), rgba(61, 188, 255, 0.9) 45%, rgba(150, 133, 255, 0.82)),
     linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.1));
   background-size: 180% 180%;
+  background-position: 12% 50%;
   color: #fff;
   border: 1px solid rgba(255, 255, 255, 0.34);
   box-shadow:
     0 16px 34px rgba(6, 22, 40, 0.18),
     0 0 24px rgba(94, 191, 255, 0.16);
-  animation: buttonGradientFlow 10s ease infinite;
 }
 
 .glass-button:hover:not(:disabled) {
+  background-position: 85% 50%;
   box-shadow:
     0 20px 44px rgba(6, 22, 40, 0.24),
     0 0 30px rgba(94, 191, 255, 0.24);
@@ -2108,45 +2072,10 @@ select {
   border-color: rgba(115, 185, 236, 0.18);
 }
 
-@keyframes buttonGradientFlow {
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
-  }
-}
+.magnet-inner { transition: transform .2s ease-out; }
 
-@keyframes tickerScroll {
-  0% {
-    transform: translateX(0);
-  }
-  100% {
-    transform: translateX(-50%);
-  }
-}
-
-@keyframes auroraFloat {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(0, 12px, 0) scale(1.04);
-  }
-}
-
-@keyframes floatGlow {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(0, 12px, 0) scale(1.05);
-  }
+@media (prefers-reduced-motion: reduce) {
+  .glass-button, .magnet-inner, .hamburger-line { transition: none; }
 }
 
 @media (max-width: 1280px) {

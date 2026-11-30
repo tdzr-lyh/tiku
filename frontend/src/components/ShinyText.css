@@ -3,4 +3,24 @@
   letter-spacing: 0.02em;
   font-weight: 800;
   text-shadow: 0 0 18px rgba(255, 255, 255, 0.12);
+  color: var(--shine-base);
+}
+
+@supports (background-clip: text) {
+  .shiny-text {
+    background-image: linear-gradient(var(--shine-angle), var(--shine-base) 30%, var(--shine-highlight) 50%, var(--shine-base) 70%);
+    background-size: 220% 100%;
+    background-position: 0% 50%;
+    background-clip: text;
+    color: transparent;
+  }
+
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .shiny-text { animation: title-shine var(--shine-speed) ease-out 1; }
+  }
+}
+
+@keyframes title-shine {
+  from { background-position: 100% 50%; }
+  to { background-position: 0% 50%; }
 }
