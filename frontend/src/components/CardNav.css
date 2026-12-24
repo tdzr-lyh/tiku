@@ -1,8 +1,9 @@
 .card-nav-container {
   position: fixed;
-  top: 1rem;
-  left: 1rem;
-  width: min(94vw, 1180px);
+  top: .75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(var(--page-max, 100rem), calc(100% - var(--page-gutter, 1rem) * 2));
   z-index: 99;
   box-sizing: border-box;
 }
@@ -14,7 +15,7 @@
     linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(241, 249, 255, 0.7)),
     rgba(255, 255, 255, 0.78);
   border: 1px solid rgba(132, 205, 246, 0.4);
-  border-radius: 30px;
+  border-radius: var(--page-radius, 1.5rem);
   box-shadow:
     0 28px 60px rgba(48, 122, 182, 0.14),
     inset 0 1px 0 rgba(255, 255, 255, 0.88);
@@ -48,7 +49,7 @@
 
 .card-nav-top {
   position: relative;
-  height: 60px;
+  min-height: 60px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -164,6 +165,7 @@
   gap: 14px;
   max-height: calc(100dvh - 6rem);
   overflow: auto;
+  overscroll-behavior: contain;
   z-index: 1;
   background:
     linear-gradient(180deg, rgba(247, 252, 255, 0.4), rgba(232, 245, 255, 0.14)),
@@ -245,6 +247,7 @@
     border-color 0.2s ease;
   display: inline-flex;
   align-items: center;
+  min-height: 44px;
   gap: 6px;
   padding: 0.6rem 0.72rem;
   border-radius: 14px;
@@ -259,30 +262,19 @@
   background: rgba(255, 255, 255, 0.84);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 37.99rem) {
   .card-nav-container {
-    width: calc(100vw - 2rem);
-    top: 0.8rem;
-    left: 1rem;
+    top: .5rem;
   }
 
   .card-nav-top {
-    padding: 0.5rem 0.75rem;
-    justify-content: space-between;
-  }
-
-  .hamburger-menu {
-    order: 2;
-  }
-
-  .logo-container {
-    position: static;
-    transform: none;
-    order: 1;
+    min-height: 54px;
+    padding: .25rem .375rem;
   }
 
   .card-nav-cta-button {
-    display: none;
+    padding-inline: .625rem;
+    font-size: .875rem;
   }
 
   .card-nav-content {
@@ -295,17 +287,23 @@
 
   .nav-card {
     height: auto;
-    min-height: 64px;
     flex: 0 0 auto;
-    max-height: none;
+    padding: .625rem;
+    border-radius: var(--inset-radius, .875rem);
   }
 
-  .nav-card-label {
-    font-size: 18px;
+  .nav-card-links {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .nav-card-link {
-    font-size: 14px;
+    padding-inline: .5rem;
+    font-size: .875rem;
+  }
+
+  .nav-card-link:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 }
 

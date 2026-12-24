@@ -173,11 +173,12 @@ export function createBrowserLibrary({ name = 'tiku-pages', extract = readBrowse
       const filters = filtersOf(params)
       const limit = Math.max(1, Math.min(Math.floor(Number(params.limit) || 60), 100))
       if (!Object.values(filters).some(Boolean)) {
-        const items = await index.getAll(library.id, limit)
-        return { ok: true, items: items.map(item => questionSummary(item)), total: library.totalQuestions }
+        const [items, ids] = await Promise.all([index.getAll(library.id, limit), index.getAllKeys(library.id)])
+        return { ok: true, items: items.map(item => questionSummary(item)), ids, total: ids.length }
       }
       const matches = (await index.getAll(library.id)).filter(question => matching(question, filters))
-      return { ok: true, items: matches.slice(0, limit).map(item => questionSummary(item)), total: matches.length }
+      return { ok: true, items: matches.slice(0, limit).map(item => questionSummary(item)),
+        ids: matches.map(item => item.id), total: matches.length }
     }),
 
     practice: (params = {}) => transaction(true, async store => {

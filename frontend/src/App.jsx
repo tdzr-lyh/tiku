@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import GlassSurface from './components/GlassSurface'
 import ShinyText from './components/ShinyText'
 import CardNav from './components/CardNav'
+import { QuestionPicker, StudyNavigation } from './components/StudyNavigation'
 import Magnet from './components/Magnet'
 import HeroBackdrop from './components/HeroBackdrop'
 import GlassSelect from './components/GlassSelect'
@@ -40,7 +41,8 @@ function GlassButton({ children, className = '', onClick, type = 'button', disab
     <Magnet
       magnetStrength={12}
       disabled={disabled}
-      style={{ position: 'relative', display: 'block', flex: '1 1 220px', minWidth: '190px' }}
+      wrapperClassName="glass-button-wrap"
+      style={{ display: 'block' }}
     >
       <button type={type} className={`glass-button ${className}`} onClick={onClick} disabled={disabled}>
         <span className="glass-button__glow" aria-hidden="true" />
@@ -173,6 +175,8 @@ function Workspace({ initialBootstrap, onLogout }) {
   const [bootstrap, setBootstrap] = useState(initialBootstrap)
   const [practice, setPractice] = useState(null)
   const [questions, setQuestions] = useState([])
+  const [questionIds, setQuestionIds] = useState([])
+  const [picking, setPicking] = useState(false)
   const [filters, setFilters] = useState(defaultFilters)
   const [selectedAnswer, setSelectedAnswer] = useState([])
   const [busy, setBusy] = useState(false)
@@ -264,7 +268,7 @@ function Workspace({ initialBootstrap, onLogout }) {
       {
         meta: 'Insight',
         title: '错题与统计始终可见',
-        text: '右侧会持续显示错题、练习数、正确率和当前队列，训练节奏更直观，也更容易整理。'
+        text: '查看练习统计、当前队列和错题记录，方便继续练习或集中复习。'
       }
     ],
     [browserOnly]
@@ -275,7 +279,7 @@ function Workspace({ initialBootstrap, onLogout }) {
       browserOnly ? '选好浏览器内的空间与题库集。' : '先切换到正确的账号与题库集。',
       '导入 txt / docx / pdf，系统自动提取题目。',
       '开始练习，答对自动下一题。',
-      '答错立即看到反馈，并在右侧错题区回看。'
+      '答错后查看反馈，随时打开错题区复习。'
     ],
     [browserOnly]
   )
@@ -301,12 +305,13 @@ function Workspace({ initialBootstrap, onLogout }) {
         chapter: nextFilters.chapter,
         tag: nextFilters.tag,
         library_set_id: librarySetId,
-        limit: 60
+        limit: browserOnly ? 6 : 60
       })
     ])
 
     setPractice(practiceData)
     setQuestions(questionData.items || [])
+    if (browserOnly) setQuestionIds(questionData.ids)
     setSelectedAnswer(browserOnly && practiceData.result?.isCorrect === false ? practiceData.feedback.answer.split(',') : [])
     setError('')
     setNotice('')
@@ -425,6 +430,7 @@ function Workspace({ initialBootstrap, onLogout }) {
       await syncWorkspace(result.bootstrap)
       setImportFile(null)
       form.reset()
+      if (result.importedCount) showPractice()
       const skipped = result.skipped ? `；跳过 ${result.skipped} 道缺少有效答案或选项的题` : ''
       const duplicates = result.duplicates ? `；忽略 ${result.duplicates} 道重复题` : ''
       setNotice(`已导入 ${result.importedCount} 道题，目标题库集：${result.librarySet?.label || ''}${skipped}${duplicates}`)
@@ -469,9 +475,11 @@ function Workspace({ initialBootstrap, onLogout }) {
       setPractice(result)
       if (result.result?.isCorrect) {
         setSelectedAnswer([])
+        showPractice()
         setNotice(result.session?.finished ? '答对了，本轮已完成' : '答对了，已经自动切到下一题')
       } else {
         setNotice('答错了，题目已保留，点击下一题继续')
+        requestAnimationFrame(() => document.querySelector('.feedback')?.scrollIntoView({ block: 'nearest' }))
       }
     } catch (err) {
       setError(err.message || '提交失败')
@@ -495,11 +503,16 @@ function Workspace({ initialBootstrap, onLogout }) {
       setPractice(result)
       setSelectedAnswer([])
       setNotice(result.session?.finished ? '本轮已完成' : '已进入下一题')
+      showPractice()
     } catch (err) {
       setError(err.message || '下一题失败')
     } finally {
       setBusy(false)
     }
+  }
+
+  function showPractice() {
+    requestAnimationFrame(() => document.getElementById('practice-stage')?.scrollIntoView())
   }
 
   async function jumpToQuestion(questionId) {
@@ -517,6 +530,7 @@ function Workspace({ initialBootstrap, onLogout }) {
       setPractice(result)
       setSelectedAnswer([])
       setNotice(browserOnly ? `正在回看第 ${questionId} 题，本轮进度不变` : `已跳转到题号 #${questionId}`)
+      showPractice()
     } catch (err) {
       setError(err.message || '跳转失败')
     } finally {
@@ -531,6 +545,7 @@ function Workspace({ initialBootstrap, onLogout }) {
       setPractice(result)
       setSelectedAnswer(result.feedback?.isCorrect === false ? result.feedback.answer.split(',') : [])
       setNotice('已返回本轮练习')
+      showPractice()
       setError('')
     } catch (err) {
       setError(err.message || '未能恢复本轮练习')
@@ -620,8 +635,12 @@ function Workspace({ initialBootstrap, onLogout }) {
       <div className="app-grid" />
 
       <CardNav
-        ctaLabel={currentLibrarySet?.label ? '当前题库' : '开始使用'}
-        onCtaClick={() => document.getElementById('practice-stage')?.scrollIntoView()}
+        ctaLabel={currentStats.totalQuestions ? '选择题目' : '导入题目'}
+        onCtaClick={() => {
+          if (busy) return
+          if (questionIds.length) setPicking(true)
+          else document.getElementById(currentStats.totalQuestions ? 'library-panel' : 'import-panel')?.scrollIntoView()
+        }}
         items={cardNavItems}
         baseColor="rgba(255,255,255,0.82)"
         menuColor="#0b5e8c"
@@ -629,12 +648,16 @@ function Workspace({ initialBootstrap, onLogout }) {
         buttonTextColor="#fff"
       />
 
+      <StudyNavigation />
+      {picking && <QuestionPicker ids={questionIds} currentId={practiceQuestion?.id}
+        onPick={jumpToQuestion} onClose={() => setPicking(false)} />}
+
       <main className="content">
         <section className="hero" id="hero">
           <div className="hero__copy">
             <div className="eyebrow">{browserOnly ? '浏览器题库 · 进度自动保存' : hosted ? '在线题库 · 蓝色极光学习舱' : 'React + Vite · 蓝色极光学习舱'}</div>
             <h1>
-              <ShinyText text="tiku" speed={2.6} spread={118} color="#9dd9ff" shineColor="#ffffff" />
+              <ShinyText text="tiku" speed={2.6} spread={118} color="#1b689a" shineColor="#80cef8" />
             </h1>
             <p>
               {browserOnly ? '在浏览器里把文档变成题库。刷到哪儿就存到哪儿，回来继续练；原文件不会上传。' :
@@ -669,7 +692,7 @@ function Workspace({ initialBootstrap, onLogout }) {
             <div className="hero__flare hero__flare--two" />
             <div className="hero__flare hero__flare--three" />
 
-            <GlassSurface width="100%" height="100%" borderRadius={34} backgroundOpacity={0.18} className="hero__glass">
+            <GlassSurface style={{ blockSize: '100%', borderRadius: 'inherit' }} backgroundOpacity={0.18} className="hero__glass">
               <div className="hero__glass-inner">
                 <div className="hero__glass-head">
                   <div>
@@ -734,7 +757,7 @@ function Workspace({ initialBootstrap, onLogout }) {
 
         <section className="feature-grid" id="feature-grid">
           {featureCards.map(card => (
-            <GlassSurface key={card.title} width="100%" height="100%" borderRadius={28} backgroundOpacity={0.12} className="feature-card">
+            <GlassSurface key={card.title} style={{ borderRadius: 'var(--page-radius)' }} backgroundOpacity={0.12} className="feature-card">
               <div className="feature-card__inner">
                 <span className="feature-card__meta">{card.meta}</span>
                 <h2>{card.title}</h2>
@@ -745,7 +768,7 @@ function Workspace({ initialBootstrap, onLogout }) {
         </section>
 
         <section className="workflow-strip">
-          <GlassSurface width="100%" height="100%" borderRadius={30} backgroundOpacity={0.16} className="workflow-card">
+          <GlassSurface style={{ borderRadius: 'var(--page-radius)' }} backgroundOpacity={0.16} className="workflow-card">
             <div className="workflow-card__inner">
               <div className="workflow-card__head">
                 <div>
@@ -773,34 +796,37 @@ function Workspace({ initialBootstrap, onLogout }) {
           </div>
         ) : null}
 
-        <section className="workspace" id="practice-stage">
-          <div className="workspace__main">
-            <Panel title="沉浸式答题舱" subtitle="Practice Stage">
+        <section className="workspace" id="practice-stage" aria-label="题库工作台">
+          <div className="workspace__practice">
+            <Panel title="沉浸式答题舱" subtitle="Practice Stage" className="practice-panel">
               <div className="question-shell">
                 <div className="question-meta">
                   <Pill>{practiceSession?.total ? `#${Math.min(practiceSession.currentIndex + 1, practiceSession.total)}/${practiceSession.total}` : '未开始'}</Pill>
-                  <Pill tone="cyan">{practiceSession?.subject || '全部科目'}</Pill>
-                  <Pill tone="violet">{practiceSession?.tag || '全部标签'}</Pill>
-                  <Pill tone="green">{practiceSession?.finished ? '已完成' : `正确率 ${practiceSession?.accuracy ?? 0}%`}</Pill>
+                  {practiceSession?.subject && <Pill tone="cyan">{practiceSession.subject}</Pill>}
+                  {practiceSession?.tag && <Pill tone="violet">{practiceSession.tag}</Pill>}
+                  {Boolean(practiceSession?.total) && (
+                    <Pill tone="green">{practiceSession.finished ? '已完成' : `正确率 ${practiceSession.accuracy}%`}</Pill>
+                  )}
                   {browserOnly && Boolean(currentStats.totalQuestions) && (
                     <button type="button" className="workspace-link" onClick={handleApplyFilters} disabled={busy}>开始新一轮</button>
                   )}
                 </div>
 
-                <GlassSurface width="100%" height="100%" borderRadius={28} backgroundOpacity={0.12} className="question-surface">
+                {Boolean(practiceSession?.total) && (
+                  <progress className="round-progress" aria-label="本轮进度" value={practiceSession.currentIndex} max={practiceSession.total} />
+                )}
+                <GlassSurface style={{ borderRadius: 'var(--inset-radius)' }} backgroundOpacity={0.12} className="question-surface">
                   <div className="question-card">
                     {practiceQuestion ? (
                       <>
                         <div className="question-card__head">
-                          <div>
-                            <div className="question-card__id">题号 #{practiceQuestion.id}</div>
-                            <h3>{practiceQuestion.stem}</h3>
-                          </div>
                           <div className="question-card__meta">
+                            <div className="question-card__id">{reviewing ? '回看' : '题号'} #{practiceQuestion.id}</div>
                             <Pill>{({ single_choice: '单选', multiple_choice: '多选', judgement: '判断' })[practiceQuestion.questionType] || practiceQuestion.questionType}</Pill>
-                            <Pill tone="cyan">{practiceQuestion.subject || '未分科目'}</Pill>
-                            <Pill tone="violet">{practiceQuestion.chapter || '-'}</Pill>
+                            {practiceQuestion.subject && <Pill tone="cyan">{practiceQuestion.subject}</Pill>}
+                            {practiceQuestion.chapter && <Pill tone="violet">{practiceQuestion.chapter}</Pill>}
                           </div>
+                          <h3>{practiceQuestion.stem}</h3>
                         </div>
 
                         <div className="options-grid">
@@ -841,7 +867,7 @@ function Workspace({ initialBootstrap, onLogout }) {
                         </div>
 
                         {feedback ? (
-                          <div className={`feedback feedback--${feedbackTone}`}>
+                          <div className={`feedback feedback--${feedbackTone}`} role="status">
                             <strong>{feedback.message}</strong>
                             <span>你的答案：{feedback.answer || '未填写'}</span>
                             <span>正确答案：{feedback.correctAnswer || '未知'}</span>
@@ -867,7 +893,7 @@ function Workspace({ initialBootstrap, onLogout }) {
                         ) : (
                           <>
                             <div className="empty-state__title">当前没有可练习题目</div>
-                            <p>先导入题目，或调整筛选条件后再开始。</p>
+                            <p>先<a href="#import-panel">导入题目</a>，或<a href="#library-panel">调整筛选</a>后再开始。</p>
                           </>
                         )}
                       </div>
@@ -876,67 +902,90 @@ function Workspace({ initialBootstrap, onLogout }) {
                 </GlassSurface>
               </div>
             </Panel>
+
+            <aside className="workspace__side" aria-label="练习概况">
+              <Panel title="当前上下文" subtitle="Workspace" className="panel--compact">
+                <div className="context-grid">
+                  <div className="context-card">
+                    <span>{browserOnly ? '本地空间' : '账号'}</span>
+                    <strong>{currentAccount?.label || '未选择'}</strong>
+                  </div>
+                  <div className="context-card">
+                    <span>题库集</span>
+                    <strong>{currentLibrarySet?.label || '未选择'}</strong>
+                  </div>
+                  <div className="context-card">
+                    <span>当前题量</span>
+                    <strong>{currentStats.totalQuestions ?? 0}</strong>
+                  </div>
+                  <div className="context-card">
+                    <span>错题数</span>
+                    <strong>{currentStats.wrongQuestions ?? 0}</strong>
+                  </div>
+                </div>
+              </Panel>
+
+              <Panel title="当前队列" subtitle="Queue" className="panel--compact">
+                <div className="mini-list mini-list--scroll" role="group" tabIndex={queue.length ? 0 : undefined} aria-label="当前队列">
+                  {queue.length ? (
+                    queue.map(item => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={`mini-item ${item.active ? 'queue-item--active' : ''}`}
+                        onClick={() => jumpToQuestion(item.id)}
+                        disabled={busy}
+                      >
+                        <span className="mini-item__title">{item.active ? '当前题目' : `#${item.id}`}</span>
+                        <span className="mini-item__text">{item.preview}</span>
+                      </button>
+                    ))
+                  ) : (
+                    <div className="empty-inline">切换练习后，这里会显示当前队列。</div>
+                  )}
+                </div>
+              </Panel>
+            </aside>
           </div>
 
-          <aside className="workspace__side workspace__side--compact">
-            <Panel title="当前上下文" subtitle="Workspace" className="panel--compact" id="settings-account">
-              <div className="context-grid">
-                <div className="context-card">
-                  <span>{browserOnly ? '本地空间' : '账号'}</span>
-                  <strong>{currentAccount?.label || '未选择'}</strong>
-                </div>
-                <div className="context-card">
-                  <span>题库集</span>
-                  <strong>{currentLibrarySet?.label || '未选择'}</strong>
-                </div>
-                <div className="context-card">
-                  <span>当前题量</span>
-                  <strong>{currentStats.totalQuestions ?? 0}</strong>
-                </div>
-                <div className="context-card">
-                  <span>错题数</span>
-                  <strong>{currentStats.wrongQuestions ?? 0}</strong>
-                </div>
-              </div>
-            </Panel>
-
+          <section className="workspace__tools" aria-label="题库管理与复习">
             {hosted ? (
-              <Panel title="在线账号" subtitle="Account" className="panel--compact">
+              <Panel title="在线账号" subtitle="Account" className="panel--compact" id="settings-account">
                 <GlassButton onClick={handleLogout} disabled={busy}>退出登录</GlassButton>
               </Panel>
             ) : (
-              <Panel title={browserOnly ? '本地空间' : '切换账号'} subtitle={browserOnly ? 'Local Profiles' : 'Account'} className="panel--compact">
-              {browserOnly && <p className="field-hint">空间只用于整理这个浏览器里的题库，不需要密码，也不是云账号。</p>}
-              <GlassSelect
-                label={browserOnly ? '已有空间' : '已有账号'}
-                value={currentAccount?.id || ''}
-                placeholder={browserOnly ? '请选择本地空间' : '请选择账号'}
-                disabled={busy}
-                onChange={handleSwitchAccount}
-                options={(bootstrap?.accounts || []).map(account => ({
-                  value: account.id,
-                  label: account.label || `账号 ${account.id}`,
-                  meta: browserOnly ? '本浏览器' : account.username === 'default' ? '默认空间' : '本地账号'
-                }))}
-              />
-              <form id="account-create" className="stack-form" onSubmit={handleCreateAccount}>
-                <input
-                  className="field"
-                  placeholder={browserOnly ? '新空间名称' : '新账号名称'}
-                  value={accountName}
-                  onChange={event => setAccountName(event.target.value)}
+              <Panel title={browserOnly ? '本地空间' : '切换账号'} subtitle={browserOnly ? 'Local Profiles' : 'Account'} className="panel--compact" id="settings-account">
+                {browserOnly && <p className="field-hint">空间只用于整理这个浏览器里的题库，不需要密码，也不是云账号。</p>}
+                <GlassSelect
+                  label={browserOnly ? '已有空间' : '已有账号'}
+                  value={currentAccount?.id || ''}
+                  placeholder={browserOnly ? '请选择本地空间' : '请选择账号'}
+                  disabled={busy}
+                  onChange={handleSwitchAccount}
+                  options={(bootstrap?.accounts || []).map(account => ({
+                    value: account.id,
+                    label: account.label || `账号 ${account.id}`,
+                    meta: browserOnly ? '本浏览器' : account.username === 'default' ? '默认空间' : '本地账号'
+                  }))}
                 />
-                {!browserOnly && <input
-                  className="field"
-                  placeholder="密码"
-                  type="password"
-                  value={accountPassword}
-                  onChange={event => setAccountPassword(event.target.value)}
-                />}
-                <GlassButton type="submit" disabled={busy || !accountName.trim()}>
-                  {browserOnly ? '新建本地空间' : '新建账号'}
-                </GlassButton>
-              </form>
+                <form id="account-create" className="stack-form" onSubmit={handleCreateAccount}>
+                  <input
+                    className="field"
+                    placeholder={browserOnly ? '新空间名称' : '新账号名称'}
+                    value={accountName}
+                    onChange={event => setAccountName(event.target.value)}
+                  />
+                  {!browserOnly && <input
+                    className="field"
+                    placeholder="密码"
+                    type="password"
+                    value={accountPassword}
+                    onChange={event => setAccountPassword(event.target.value)}
+                  />}
+                  <GlassButton type="submit" disabled={busy || !accountName.trim()}>
+                    {browserOnly ? '新建本地空间' : '新建账号'}
+                  </GlassButton>
+                </form>
               </Panel>
             )}
 
@@ -1026,18 +1075,23 @@ function Workspace({ initialBootstrap, onLogout }) {
                   应用筛选
                 </GlassButton>
               </form>
-              <div className="mini-list">
-                {(questions || []).slice(0, 6).map(question => (
+              <div className="mini-list mini-list--scroll" role="group" tabIndex={questions?.length ? 0 : undefined} aria-label="题目列表">
+                {questions.map(question => (
                   <button key={question.id} type="button" className="mini-item" onClick={() => jumpToQuestion(question.id)} disabled={busy}>
                     <span className="mini-item__title">#{question.id}</span>
                     <span className="mini-item__text">{question.preview}</span>
                   </button>
                 ))}
               </div>
+              {questionIds.length > questions.length && (
+                <button type="button" className="workspace-link" onClick={() => setPicking(true)} disabled={busy}>
+                  选择题目 · 全部 {questionIds.length} 题
+                </button>
+              )}
             </Panel>
 
             <Panel title="错题回看" subtitle="Wrong Questions" className="panel--compact" id="wrong-panel">
-              <div className="mini-list">
+              <div className="mini-list mini-list--scroll" role="group" tabIndex={wrongQuestions.length ? 0 : undefined} aria-label="错题列表">
                 {wrongQuestions.length ? (
                   wrongQuestions.map(question => (
                     <button key={question.id} type="button" className="mini-item" onClick={() => jumpToQuestion(question.id)} disabled={busy}>
@@ -1051,27 +1105,7 @@ function Workspace({ initialBootstrap, onLogout }) {
               </div>
             </Panel>
 
-            <Panel title="当前队列" subtitle="Queue" className="panel--compact">
-              <div className="mini-list">
-                {queue.length ? (
-                  queue.map(item => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className={`mini-item ${item.active ? 'queue-item--active' : ''}`}
-                      onClick={() => jumpToQuestion(item.id)}
-                      disabled={busy}
-                    >
-                      <span className="mini-item__title">{item.active ? '当前题目' : `#${item.id}`}</span>
-                      <span className="mini-item__text">{item.preview}</span>
-                    </button>
-                  ))
-                ) : (
-                  <div className="empty-inline">切换练习后，这里会显示当前队列。</div>
-                )}
-              </div>
-            </Panel>
-          </aside>
+          </section>
         </section>
       </main>
     </div>

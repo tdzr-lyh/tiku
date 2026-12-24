@@ -71,6 +71,22 @@ test('parser recognizes inline choices, multiple answers, judgement and incomple
   assert.equal(result.skipped, 1)
 })
 
+test('picker includes all 204 ids beyond the preview limit and preserves the active round', async () => {
+  const api = open()
+  await importText(api, Array.from({ length: 204 }, (_, i) => `${i + 1}. 测试题${i + 1}\n答案：对`).join('\n'))
+  const round = await api.practice()
+  const { items, ids } = await api.questions({ limit: 6 })
+  assert.equal(items.length, 6)
+  assert.deepEqual(ids, Array.from({ length: 204 }, (_, i) => i + 1))
+  const last = await api.practice({ session_id: round.session.sessionId, question_id: ids.at(-1) })
+  assert.equal(last.question.stem, '测试题204')
+  assert.equal((await api.practice()).question.id, round.question.id)
+  assert.deepEqual((await api.questions({ subject: '未匹配' })).ids, [])
+  await api.createLibrary({ name: '新题库' })
+  assert.deepEqual((await api.questions()).ids, [])
+  await api.close()
+})
+
 test('refresh resumes a wrong answer without repeating questions or losing statistics', async () => {
   const database = randomUUID()
   const first = open(database)

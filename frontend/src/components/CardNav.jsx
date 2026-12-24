@@ -41,7 +41,7 @@ export default function CardNav({
             {logo ? <img src={logo} alt={logoAlt} className="logo" /> : <span className="logo-text">tiku</span>}
           </div>
 
-          <button type="button" className="card-nav-cta-button" onClick={onCtaClick}
+          <button type="button" className="card-nav-cta-button" onClick={() => { setExpanded(false); onCtaClick() }}
             style={{ backgroundColor: buttonBgColor, color: buttonTextColor }}>
             {ctaLabel}
           </button>
