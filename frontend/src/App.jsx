@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import GlassSurface from './components/GlassSurface'
 import ShinyText from './components/ShinyText'
 import CardNav from './components/CardNav'
+import DeviceSync from './components/DeviceSync'
 import { QuestionPicker, StudyNavigation } from './components/StudyNavigation'
 import Magnet from './components/Magnet'
 import HeroBackdrop from './components/HeroBackdrop'
@@ -177,6 +178,15 @@ function Workspace({ initialBootstrap, onLogout }) {
   const [questions, setQuestions] = useState([])
   const [questionIds, setQuestionIds] = useState([])
   const [picking, setPicking] = useState(false)
+  const [syncOpen, setSyncOpen] = useState(() => browserOnly && location.hash.startsWith('#sync='))
+  useEffect(() => {
+    if (!browserOnly) return
+    const openInvite = () => {
+      if (location.hash.startsWith('#sync=')) setSyncOpen(true)
+    }
+    window.addEventListener('hashchange', openInvite)
+    return () => window.removeEventListener('hashchange', openInvite)
+  }, [browserOnly])
   const [filters, setFilters] = useState(defaultFilters)
   const [selectedAnswer, setSelectedAnswer] = useState([])
   const [busy, setBusy] = useState(false)
@@ -649,6 +659,7 @@ function Workspace({ initialBootstrap, onLogout }) {
       />
 
       <StudyNavigation />
+      {syncOpen && <DeviceSync account={currentAccount} onRefresh={syncWorkspace} onClose={() => setSyncOpen(false)} />}
       {picking && <QuestionPicker ids={questionIds} currentId={practiceQuestion?.id}
         onPick={jumpToQuestion} onClose={() => setPicking(false)} />}
 
@@ -700,6 +711,8 @@ function Workspace({ initialBootstrap, onLogout }) {
                     <strong>{currentLibrarySet?.label || '默认题库集'}</strong>
                   </div>
                   <Pill tone="cyan">{currentAccount?.label || '默认账号'}</Pill>
+                  {browserOnly && <button type="button" className="workspace-link" disabled={busy}
+                    onClick={() => setSyncOpen(true)}>同步题库</button>}
                 </div>
 
                 <div className="hero__stats">
@@ -990,6 +1003,7 @@ function Workspace({ initialBootstrap, onLogout }) {
             )}
 
             <Panel title="切换题库集" subtitle="Library Set" className="panel--compact" id="settings-library">
+              {browserOnly && <GlassButton onClick={() => setSyncOpen(true)} disabled={busy}>同步手机与电脑</GlassButton>}
               <GlassSelect
                 label="当前题库集"
                 value={currentLibrarySet?.id || ''}

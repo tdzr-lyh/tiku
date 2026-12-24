@@ -25,8 +25,8 @@ function index(rows, field, valid) {
   return indexed
 }
 
-function validQuestion(question, libraries) {
-  if (!(rowId(question.id) && libraries.has(question.librarySetId) && name(question.stem, 12000) &&
+export function validQuestion(question) {
+  if (!(object(question) && name(question.stem, 12000) &&
     text(question.subject, 200) && text(question.chapter, 200) && text(question.sourceName, 255) &&
     text(question.explanation, 12000) && text(question.answer, 30) && types.includes(question.questionType) &&
     Array.isArray(question.tags) && question.tags.length <= 20 && question.tags.every(tag => text(tag, 200)) &&
@@ -50,7 +50,7 @@ export function readBackup(value) {
   const libraries = index(backup.libraries, 'id', row => key(row.id) && profiles.has(row.accountId) &&
     name(row.name, 80) && name(row.label, 80) && typeof row.isDefault === 'boolean')
   for (const row of profiles.values()) check(libraries.get(row.librarySetId)?.accountId === row.id)
-  const questions = index(backup.questions, 'id', row => validQuestion(row, libraries))
+  const questions = index(backup.questions, 'id', row => rowId(row.id) && libraries.has(row.librarySetId) && validQuestion(row))
   index(backup.attempts, 'id', row => rowId(row.id) && libraries.has(row.librarySetId) &&
     questions.get(row.questionId)?.librarySetId === row.librarySetId && typeof row.isCorrect === 'boolean' &&
     text(row.answer, 30) && text(row.answeredAt, 40))

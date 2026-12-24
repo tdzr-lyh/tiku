@@ -1,6 +1,6 @@
 import { openDB } from 'idb'
 import { normalizeAnswer, readBrowserDocument } from './browser-documents.js'
-import { readBackup, BACKUP_FORMAT, BACKUP_VERSION } from './browser-backup.js'
+import { readBackup, validQuestion, BACKUP_FORMAT, BACKUP_VERSION } from './browser-backup.js'
 
 const STORES = ['settings', 'profiles', 'libraries', 'questions', 'attempts', 'rounds']
 const SECTIONS = STORES.slice(1)
@@ -11,6 +11,30 @@ const id = () => globalThis.crypto.randomUUID()
 const percent = (correct, total) => total ? Math.round(1000 * correct / total) / 10 : 0
 const cleanName = name => String(name ?? '').trim()
 const signature = question => JSON.stringify([question.stem, question.options, question.answer])
+
+function syncFields({ stem, options, answer, explanation, questionType, subject, chapter, tags }) {
+  return { stem, options, answer, explanation, questionType, subject, chapter, tags }
+}
+
+async function addQuestions(store, library, questions) {
+  const existing = await store('questions').index('librarySetId').getAll(library.id)
+  const signatures = new Set(existing.map(signature))
+  const unique = questions.filter(question => {
+    const key = signature(question)
+    if (signatures.has(key)) return false
+    signatures.add(key)
+    return true
+  })
+  if (library.totalQuestions + unique.length > 5000) throw new Error('每个题库集最多保存 5000 道题，请新建题库集')
+  if (unique.length) {
+    for (const question of unique) await store('questions').add({ ...question, librarySetId: library.id })
+    const round = await store('rounds').get(library.id)
+    if (round && !round.questionIds.length) await store('rounds').delete(library.id)
+    library.totalQuestions += unique.length
+    await store('libraries').put(library)
+  }
+  return unique.length
+}
 
 function newLibrary(accountId, name, isDefault = false, libraryId = id()) {
   return { id: libraryId, accountId, name, label: name, isDefault, totalQuestions: 0, attempts: 0, correct: 0, wrongIds: [] }
@@ -275,26 +299,48 @@ export function createBrowserLibrary({ name = 'tiku-pages', extract = readBrowse
       const target = { library_set_id: form.get('library_set_id'), account_id: form.get('account_id') }
       return transaction(true, async store => {
         const { library } = await current(store, target)
-        const existing = await store('questions').index('librarySetId').getAll(library.id)
-        const signatures = new Set(existing.map(signature))
-        const unique = questions.filter(question => {
-          const key = signature(question)
-          if (signatures.has(key)) return false
-          signatures.add(key)
-          return true
-        })
-        if (library.totalQuestions + unique.length > 5000) throw new Error('每个题库集最多保存 5000 道题，请新建题库集')
-        if (unique.length) {
-          for (const question of unique) await store('questions').add({ ...question, librarySetId: library.id })
-          const round = await store('rounds').get(library.id)
-          if (round && !round.questionIds.length) await store('rounds').delete(library.id)
-          library.totalQuestions += unique.length
-          await store('libraries').put(library)
-        }
-        return { ok: true, importedCount: unique.length, skipped, duplicates: questions.length - unique.length,
+        const importedCount = await addQuestions(store, library, questions)
+        return { ok: true, importedCount, skipped, duplicates: questions.length - importedCount,
           librarySet: library, bootstrap: await bootstrap(store) }
       })
     },
+
+    syncSnapshot: accountId => transaction(false, async store => {
+      const { account } = await current(store, { account_id: accountId })
+      if (account.id !== accountId) throw changed()
+      const sets = await store('libraries').index('accountId').getAll(account.id)
+      const index = store('questions').index('librarySetId')
+      return Promise.all(sets.filter(set => set.totalQuestions > 0).map(async set => ({
+        name: set.name, questions: (await index.getAll(set.id)).map(syncFields)
+      })))
+    }),
+
+    mergeSnapshot: (accountId, incoming) => transaction(true, async store => {
+      const { account, library } = await current(store)
+      if (account.id !== accountId) throw changed()
+      const invalid = () => new Error('收到的题库格式不正确，未写入本机')
+      if (!Array.isArray(incoming)) throw invalid()
+      const sets = await store('libraries').index('accountId').getAll(account.id)
+      const byName = new Map(sets.map(set => [set.name, set]))
+      const names = new Set()
+      let added = 0
+      for (const set of incoming) {
+        if (typeof set?.name !== 'string' || !set.name.trim() || set.name.length > 80 || names.has(set.name) ||
+            !Array.isArray(set.questions) || !set.questions.length || set.questions.length > 5000) throw invalid()
+        names.add(set.name)
+        const target = byName.get(set.name) ?? newLibrary(account.id, set.name)
+        const questions = set.questions.map(question => {
+          if (!validQuestion({ ...question, sourceName: '设备同步' })) throw invalid()
+          return { ...syncFields(question), sourceName: '设备同步' }
+        })
+        added += await addQuestions(store, target, questions)
+        byName.set(target.name, target)
+      }
+      if (added && !byName.get(library.name).totalQuestions) {
+        await store('profiles').put({ ...account, librarySetId: byName.get(incoming[0].name).id })
+      }
+      return { added, bootstrap: await bootstrap(store) }
+    }),
 
     async exportBackup() {
       const backup = await transaction(false, async store => {

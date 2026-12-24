@@ -33,6 +33,24 @@ export async function exportBrowserBackup() {
   return (await getBrowserLibrary()).exportBackup()
 }
 
+export async function syncDevices(options) {
+  const { exchange } = await import('./device-sync.js')
+  return exchange({ ...options, library: await getBrowserLibrary() })
+}
+
+export async function exportSyncFile(accountId) {
+  const sets = await (await getBrowserLibrary()).syncSnapshot(accountId)
+  if (!sets.length) throw new Error('当前空间没有可导出的题目')
+  return JSON.stringify({ format: 'tiku-sync-v1', sets })
+}
+
+export async function mergeSyncFile(accountId, file) {
+  if (file.size > 64 * 1024 * 1024) throw new Error('同步文件超过 64 MB')
+  const data = JSON.parse(await file.text())
+  if (data?.format !== 'tiku-sync-v1') throw new Error('请选择通过「导出同步文件」生成的 JSON 文件')
+  return (await getBrowserLibrary()).mergeSnapshot(accountId, data.sets)
+}
+
 export async function restoreBrowserBackup(file) {
   if (file.size > 64 * 1024 * 1024) throw new Error('备份超过 64 MB，请检查所选文件')
   return (await getBrowserLibrary()).restoreBackup(await file.text())

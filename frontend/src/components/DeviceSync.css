@@ -1,0 +1,39 @@
+html:has(.device-sync[open]) { overflow: hidden; }
+.device-sync {
+  width: min(26rem, 94vw);
+  max-height: 90dvh;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+  background: linear-gradient(#ebf8ff, white 15rem);
+  border: 1px solid white;
+  border-radius: 1.4rem;
+  color: var(--ink);
+}
+.device-sync[open] { display: grid; gap: .8rem; }
+.device-sync::backdrop { background: rgb(11 47 76 / .42); }
+.device-sync h2 { margin: 0; font-size: 1.25rem; }
+.device-sync p { margin: 0; line-height: 1.55; font-size: .9375rem; }
+.device-sync [role="status"] { color: var(--primary-deep); font-weight: 650; }
+.device-sync > svg { justify-self: center; max-width: 100%; height: auto; }
+.device-sync button {
+  min-width: 44px;
+  min-height: 44px;
+  background: #edf7ff;
+  color: var(--primary-deep);
+  border: 1px solid var(--line);
+  border-radius: .875rem;
+  cursor: pointer;
+}
+.device-sync .sync-primary { background: #096ea9; color: white; }
+.device-sync summary { cursor: pointer; line-height: 44px; color: var(--primary-deep); }
+.device-sync details { min-width: 0; }
+.device-sync details :is(input,button) { margin-top: .6rem; width: 100%; min-height: 44px; font-size: 1rem; }
+.device-sync button:disabled { opacity: .5; cursor: default; }
+.device-sync input::file-selector-button { min-height: 44px; }
+.hero__glass-head .workspace-link { color: var(--primary-deep); }
+#settings-library .glass-button-wrap { margin-bottom: .75rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .device-sync[open] { animation: study-enter .2s ease-out; }
+  .device-sync button { transition: transform .15s ease; }
+  .device-sync button:active { transform: scale(.97); }
+}
